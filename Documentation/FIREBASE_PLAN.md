@@ -1,5 +1,10 @@
 # Firebase Integration Plan
 
+## Existing Firebase project
+- Project name: HOLIDAY-RUN
+- Project ID: holiday-run-eb143
+- Environment label currently shown in Firebase Console: Unspecified
+
 ## Current decision
 Firebase project exists, but Firebase is not required for the first offline gameplay prototype. Do not block local development on Firebase setup.
 
