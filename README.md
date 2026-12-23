@@ -27,3 +27,10 @@ Original family-friendly 3D endless-runner for Android and iOS, planned in Unity
 6. Test on real target devices.
 
 See Documentation/README.md for the technical plan.
+
+
+## Getting started
+See [Unity setup instructions](Documentation/UNITY_SETUP.md) before creating the local Unity project.
+
+## Starter implementation status
+See [starter code status](Documentation/STARTER_CODE_STATUS.md) for what exists and what still needs implementation and validation.
