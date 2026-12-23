@@ -31,6 +31,8 @@ namespace HolidayRun
         public int CurrentLane => lane;
         public bool IsSliding => slideTimer > 0f;
 
+        public void SetForwardSpeed(float speed) => forwardSpeed = Mathf.Max(0f, speed);
+
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
