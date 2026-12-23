@@ -1,0 +1,25 @@
+name: Repository checks
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  documentation-and-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check required project files
+        run: |
+          test -f README.md
+          test -f Documentation/TECHNICAL_ARCHITECTURE.md
+          test -f Documentation/ROADMAP.md
+          test -f Documentation/QA_PLAN.md
+          test -f firestore.rules
+          test -f firebase.json
+      - name: Validate Firebase JSON
+        run: |
+          python -m json.tool firebase.json > /dev/null
+          python -m json.tool firestore.indexes.json > /dev/null
