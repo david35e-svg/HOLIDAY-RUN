@@ -9,6 +9,21 @@ namespace HolidayRun
         [SerializeField] private AudioSource pickupAudio;
 
         private bool collected;
+        private Transform attractionTarget;
+        private float attractionSpeed;
+
+        public void AttractTo(Transform target, float speed)
+        {
+            if (collected || target == null) return;
+            attractionTarget = target;
+            attractionSpeed = Mathf.Max(0.1f, speed);
+        }
+
+        private void Update()
+        {
+            if (attractionTarget == null || collected) return;
+            transform.position = Vector3.MoveTowards(transform.position, attractionTarget.position, attractionSpeed * Time.deltaTime);
+        }
 
         private void OnTriggerEnter(Collider other)
         {
