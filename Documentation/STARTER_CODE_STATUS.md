@@ -26,3 +26,9 @@
 - Automated EditMode/PlayMode tests and physical-device profiling.
 
 This is an initial engineering scaffold, not a release-ready game. Validate and extend it in the selected Unity LTS Editor.
+
+
+## Editor automation added
+- Unity Editor menu command: HOLIDAY RUN → Build Playable Prototype Scene.
+- Generates a greybox scene and track prefab inside the Unity Editor after the repository assets are imported.
+- The generated scene must still be tested in the selected Unity Editor version and on a physical device.
