@@ -11,6 +11,14 @@ namespace HolidayRun
 
         public bool HasShield { get; private set; }
         public bool HasCoinMagnet { get; private set; }
+
+        public bool ConsumeShield()
+        {
+            if (!HasShield) return false;
+            HasShield = false;
+            PowerUpEnded?.Invoke(PowerUpType.Shield);
+            return true;
+        }
         public float SpeedMultiplier { get; private set; } = 1f;
         public float ScoreMultiplier { get; private set; } = 1f;
 
