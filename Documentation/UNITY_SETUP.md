@@ -15,7 +15,10 @@ The repository currently contains the product documentation and a starter source
 9. In Project Settings > Player > Active Input Handling, choose Both temporarily so the starter touch + keyboard input script works with the legacy Input API. Restart the Editor if prompted.
 10. Open the Console and resolve all compile errors before building scenes.
 
-## Initial scene wiring
+## Generate a playable prototype scene automatically
+After the project compiles, use the Unity menu **HOLIDAY RUN → Build Playable Prototype Scene**. The editor tool creates a basic test scene, a reusable 30m track prefab, player, follow camera, score and a few demo pickups/obstacles. Press Play to test keyboard controls; on a touch device, test swipe controls. This is greybox prototype content, not final art or release-ready gameplay.
+
+## Initial scene wiring (manual alternative)
 Create a Gameplay scene and add:
 - An empty GameObject named GameManager with GameManager component.
 - A Player capsule with CharacterController and PlayerRunnerController.
