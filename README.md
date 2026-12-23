@@ -34,3 +34,14 @@ See [Unity setup instructions](Documentation/UNITY_SETUP.md) before creating the
 
 ## Starter implementation status
 See [starter code status](Documentation/STARTER_CODE_STATUS.md) for what exists and what still needs implementation and validation.
+
+
+## Build a first playable greybox
+After importing `Assets/_Project` into a Unity project, open the Editor menu **HOLIDAY RUN → Build Playable Prototype Scene**. See [Unity setup](Documentation/UNITY_SETUP.md).
+
+## Additional foundations
+- Firebase rules and configuration templates are in the repository root.
+- Family-audience safeguards: `Documentation/PRIVACY_AND_CHILD_SAFETY.md`.
+- ZULA/ComfyUI asset workflow: `Documentation/CONTENT_PIPELINE.md`.
+- Release checklist: `Documentation/RELEASE_CHECKLIST.md`.
+- Unity editor prototype generator: `Assets/_Project/Editor/HolidayRunPrototypeBuilder.cs`.
