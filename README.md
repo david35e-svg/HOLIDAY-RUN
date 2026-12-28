@@ -11,7 +11,7 @@ Original family-friendly 3D endless-runner for Android and iOS, planned in Unity
 - First release focuses on one complete Hanukkah world.
 
 ## Technology
-- Unity LTS + C#
+- Unity 6000.7.1f1 (URP) + C#
 - Unity Input System
 - Cinemachine, subject to version compatibility checks
 - ScriptableObjects for data-driven content
@@ -30,18 +30,17 @@ See Documentation/README.md for the technical plan.
 
 
 ## Getting started
-See [Unity setup instructions](Documentation/UNITY_SETUP.md) before creating the local Unity project.
+1. Install Unity **6000.7.1f1** with Unity Hub (add Android Build Support for phone builds).
+2. In Unity Hub choose **Add project from disk** and select this folder.
+3. Open `Assets/_Project/Scenes/Prototype.unity` and press Play.
 
-## Starter implementation status
-See [starter code status](Documentation/STARTER_CODE_STATUS.md) for what exists and what still needs implementation and validation.
+Controls: swipe, or arrow keys / WASD. Escape pauses, Enter starts.
 
-
-## Build a first playable greybox
-After importing `Assets/_Project` into a Unity project, open the Editor menu **HOLIDAY RUN → Build Playable Prototype Scene**. See [Unity setup](Documentation/UNITY_SETUP.md).
+See [current status](Documentation/STARTER_CODE_STATUS.md) and [Unity setup](Documentation/UNITY_SETUP.md).
 
 ## Additional foundations
 - Firebase rules and configuration templates are in the repository root.
 - Family-audience safeguards: `Documentation/PRIVACY_AND_CHILD_SAFETY.md`.
 - ZULA/ComfyUI asset workflow: `Documentation/CONTENT_PIPELINE.md`.
 - Release checklist: `Documentation/RELEASE_CHECKLIST.md`.
-- Unity editor prototype generator: `Assets/_Project/Editor/HolidayRunPrototypeBuilder.cs`.
+- Prototype scene generator: `Assets/_Project/Editor/HolidayRunPrototypeBuilder.cs`.

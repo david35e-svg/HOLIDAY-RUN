@@ -1,161 +1,372 @@
-#if UNITY_EDITOR
 using System.IO;
 using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.SceneManagement;
+using UnityEngine.Rendering;
 
 namespace HolidayRun.EditorTools
 {
+    /// <summary>
+    /// Generates the prototype scene and its greybox prefabs from simple shapes.
+    /// Running it again overwrites everything under Prefabs/Generated and the Prototype scene.
+    /// </summary>
     public static class HolidayRunPrototypeBuilder
     {
-        private const string Root = "Assets/_Project";
-        private const string PrefabFolder = Root + "/Prefabs/Generated";
-        private const string SceneFolder = Root + "/Scenes";
+        private const string PrefabFolder = "Assets/_Project/Prefabs/Generated";
+        private const string ScenePath = "Assets/_Project/Scenes/Prototype.unity";
+        private const float SegmentLength = 30f;
 
-        [MenuItem("HOLIDAY RUN/Build Playable Prototype Scene")]
+        private static Material stone, line, wallA, wallB, roof, window, blue, white, gold, flame, clay, wood, skin, shirt, pants, bubble;
+
+        [MenuItem("HOLIDAY RUN/Rebuild Prototype Scene")]
         public static void BuildPrototype()
         {
-            EnsureFolders();
-            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-
-            var managerObject = new GameObject("GameManager");
-            var manager = managerObject.AddComponent<GameManager>();
-            var managerSerialized = new SerializedObject(manager);
-            managerSerialized.FindProperty("initialState").enumValueIndex = (int)GameState.Playing;
-            managerSerialized.ApplyModifiedPropertiesWithoutUndo();
-
-            GameObject trackPrefab = CreateTrackPrefab();
-            var trackObject = new GameObject("TrackSpawner");
-            var trackSpawner = trackObject.AddComponent<TrackSpawner>();
-            var trackSerialized = new SerializedObject(trackSpawner);
-            trackSerialized.FindProperty("segmentPrefabs").arraySize = 1;
-            trackSerialized.FindProperty("segmentPrefabs").GetArrayElementAtIndex(0).objectReferenceValue = trackPrefab.GetComponent<TrackSegment>();
-            trackSerialized.FindProperty("segmentsAhead").intValue = 6;
-            trackSerialized.FindProperty("segmentsBehind").intValue = 1;
-            trackSerialized.ApplyModifiedPropertiesWithoutUndo();
-
-            GameObject player = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            player.name = "Player";
-            player.transform.position = new Vector3(0f, 1f, 2f);
-            Object.DestroyImmediate(player.GetComponent<CapsuleCollider>());
-            var characterController = player.AddComponent<CharacterController>();
-            characterController.height = 2f;
-            characterController.radius = 0.45f;
-            player.AddComponent<PlayerRunnerController>();
-            player.AddComponent<RunnerMotor>();
-
-            trackSerialized = new SerializedObject(trackSpawner);
-            trackSerialized.FindProperty("player").objectReferenceValue = player.transform;
-            trackSerialized.ApplyModifiedPropertiesWithoutUndo();
-
-            GameObject cameraObject = new GameObject("Main Camera");
-            cameraObject.tag = "MainCamera";
-            var camera = cameraObject.AddComponent<Camera>();
-            camera.fieldOfView = 65f;
-            cameraObject.AddComponent<AudioListener>();
-            var follow = cameraObject.AddComponent<FollowCamera>();
-            var followSerialized = new SerializedObject(follow);
-            followSerialized.FindProperty("target").objectReferenceValue = player.transform;
-            followSerialized.ApplyModifiedPropertiesWithoutUndo();
-            cameraObject.transform.position = new Vector3(0f, 5f, -6f);
-
-            var scoreObject = new GameObject("RunScore");
-            var score = scoreObject.AddComponent<RunScore>();
-            var scoreSerialized = new SerializedObject(score);
-            scoreSerialized.FindProperty("player").objectReferenceValue = player.transform;
-            scoreSerialized.ApplyModifiedPropertiesWithoutUndo();
-
-            var difficultyObject = new GameObject("DifficultyDirector");
-            var difficulty = difficultyObject.AddComponent<DifficultyDirector>();
-            var difficultySerialized = new SerializedObject(difficulty);
-            difficultySerialized.FindProperty("runner").objectReferenceValue = player.GetComponent<PlayerRunnerController>();
-            difficultySerialized.ApplyModifiedPropertiesWithoutUndo();
-
-            CreateDemoCoin(new Vector3(0f, 1f, 12f));
-            CreateDemoCoin(new Vector3(-2.5f, 1f, 18f));
-            CreateDemoObstacle(new Vector3(2.5f, 1f, 24f));
-
-            string scenePath = SceneFolder + "/Prototype.unity";
-            EditorSceneManager.SaveScene(scene, scenePath);
-            AddSceneToBuildSettings(scenePath);
-            AssetDatabase.SaveAssets();
+            Directory.CreateDirectory(PrefabFolder);
             AssetDatabase.Refresh();
-            EditorUtility.DisplayDialog("HOLIDAY RUN", "Prototype scene created. Press Play to test. Use WASD/arrows/space, or swipe on a touch device.", "OK");
+            CreateMaterials();
+            ConfigurePlayer();
+
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var game = new GameObject("GameManager").AddComponent<GameManager>();
+            PlayerRunnerController player = CreatePlayer();
+
+            var track = new GameObject("Track").AddComponent<TrackSpawner>();
+            SetArray(track, "segmentPrefabs", CreateSegment(0), CreateSegment(1), CreateSegment(2));
+
+            var course = new GameObject("Course").AddComponent<CourseSpawner>();
+            Set(course, "lowPrefab", CreateLow());
+            Set(course, "highPrefab", CreateHigh());
+            Set(course, "fullPrefab", CreateFull());
+            Set(course, "coinPrefab", CreateCoin());
+            SetArray(course, "powerUpPrefabs",
+                CreatePowerUp("Shield", new Color(0.3f, 0.75f, 1f)), CreatePowerUp("Magnet", new Color(1f, 0.3f, 0.3f)),
+                CreatePowerUp("Speed", new Color(0.4f, 1f, 0.4f)), CreatePowerUp("Score", new Color(0.85f, 0.45f, 1f)));
+
+            var sound = new GameObject("Audio", typeof(AudioSource)).AddComponent<AudioService>();
+            var director = new GameObject("RunDirector").AddComponent<RunDirector>();
+            Set(director, "game", game);
+            Set(director, "player", player);
+            Set(director, "course", course);
+            Set(director, "track", track);
+            Set(director, "sound", sound);
+
+            var ui = new GameObject("UI").AddComponent<GameUI>();
+            Set(ui, "game", game);
+            Set(ui, "run", director);
+
+            CreateCamera(player.transform);
+            CreateLighting();
+
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            AssetDatabase.SaveAssets();
+            Debug.Log("HOLIDAY RUN: prototype scene is ready. Press Play.");
         }
 
-        private static GameObject CreateTrackPrefab()
+        [MenuItem("HOLIDAY RUN/Build Windows Test Version")]
+        public static void BuildWindows()
         {
-            GameObject track = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            track.name = "TrackSegment_30m";
-            track.transform.localScale = new Vector3(8f, 0.5f, 30f);
-            track.GetComponent<Renderer>().sharedMaterial = CreateMaterial("TrackMaterial", new Color(0.22f, 0.25f, 0.30f));
-            track.AddComponent<TrackSegment>();
-            var serialized = new SerializedObject(track.GetComponent<TrackSegment>());
-            serialized.FindProperty("length").floatValue = 30f;
+            BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = "Builds/Windows/HolidayRun.exe",
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.Development
+            });
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new BuildFailedException("Windows build failed: " + report.summary.result);
+        }
+
+        private static void ConfigurePlayer()
+        {
+            PlayerSettings.companyName = "Holiday Run";
+            PlayerSettings.productName = "HOLIDAY RUN";
+            // Can still be changed freely, until the first upload to a store.
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.holidayrun.game");
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.holidayrun.game");
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultScreenWidth = 540;
+            PlayerSettings.defaultScreenHeight = 960;
+            PlayerSettings.resizableWindow = true;
+        }
+
+        private static PlayerRunnerController CreatePlayer()
+        {
+            var root = new GameObject("Player");
+            Transform body = Empty("Body", root.transform, Vector3.zero);
+            Shape(PrimitiveType.Capsule, body, new Vector3(0f, 1.05f, 0f), new Vector3(0.55f, 0.42f, 0.4f), shirt);
+            Shape(PrimitiveType.Sphere, body, new Vector3(0f, 1.62f, 0f), Vector3.one * 0.46f, skin);
+            Shape(PrimitiveType.Sphere, body, new Vector3(0f, 1.76f, -0.05f), new Vector3(0.36f, 0.2f, 0.36f), blue);
+            Transform leftLeg = Limb(body, "LeftLeg", new Vector3(-0.15f, 0.75f, 0f), 0.7f, 0.2f, pants);
+            Transform rightLeg = Limb(body, "RightLeg", new Vector3(0.15f, 0.75f, 0f), 0.7f, 0.2f, pants);
+            Transform leftArm = Limb(body, "LeftArm", new Vector3(-0.36f, 1.3f, 0f), 0.55f, 0.15f, skin);
+            Transform rightArm = Limb(body, "RightArm", new Vector3(0.36f, 1.3f, 0f), 0.55f, 0.15f, skin);
+            GameObject shield = Shape(PrimitiveType.Sphere, root.transform, new Vector3(0f, 0.95f, 0f), Vector3.one * 2.2f, bubble);
+
+            var player = root.AddComponent<PlayerRunnerController>();
+            Set(player, "body", body);
+            Set(player, "leftLeg", leftLeg);
+            Set(player, "rightLeg", rightLeg);
+            Set(player, "leftArm", leftArm);
+            Set(player, "rightArm", rightArm);
+            Set(player, "shieldBubble", shield);
+            return player;
+        }
+
+        private static Transform Limb(Transform parent, string name, Vector3 joint, float length, float width, Material material)
+        {
+            Transform pivot = Empty(name, parent, joint);
+            Shape(PrimitiveType.Capsule, pivot, new Vector3(0f, -length * 0.5f, 0f), new Vector3(width, length * 0.5f, width), material);
+            return pivot;
+        }
+
+        private static TrackSegment CreateSegment(int variant)
+        {
+            var root = new GameObject("Street_" + variant);
+            Transform t = root.transform;
+            float middle = SegmentLength * 0.5f;
+            Shape(PrimitiveType.Cube, t, new Vector3(0f, -0.25f, middle), new Vector3(8.4f, 0.5f, SegmentLength), stone);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Shape(PrimitiveType.Cube, t, new Vector3(side * 1.25f, 0.01f, middle), new Vector3(0.06f, 0.02f, SegmentLength), line);
+                Shape(PrimitiveType.Cube, t, new Vector3(side * 5.2f, 0f, middle), new Vector3(2f, 0.4f, SegmentLength), line);
+                for (int i = 0; i < 3; i++)
+                {
+                    float height = 5f + (i * 7 + variant * 5 + (side + 1) * 2) % 4;
+                    House(t, side, 5f + i * 10f, height, (i + variant) % 2 == 0 ? wallA : wallB);
+                }
+                Menorah(t, new Vector3(side * 5f, 0.2f, 10f + variant * 4f + side * 3f));
+            }
+            // A string of blue and white flags across the street.
+            for (int i = 0; i < 9; i++)
+            {
+                float x = -6f + i * 1.5f;
+                float sag = 5.6f + x * x * 0.03f;
+                Shape(PrimitiveType.Cube, t, new Vector3(x, sag, 20f), new Vector3(0.5f, 0.6f, 0.04f), i % 2 == 0 ? blue : white);
+            }
+
+            var segment = root.AddComponent<TrackSegment>();
+            var serialized = new SerializedObject(segment);
+            serialized.FindProperty("length").floatValue = SegmentLength;
             serialized.ApplyModifiedPropertiesWithoutUndo();
-
-            string path = PrefabFolder + "/TrackSegment_30m.prefab";
-            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(track, path);
-            Object.DestroyImmediate(track);
-            return prefab;
+            return SavePrefab(root).GetComponent<TrackSegment>();
         }
 
-        private static void CreateDemoCoin(Vector3 position)
+        private static void House(Transform parent, int side, float z, float height, Material wall)
         {
-            GameObject coin = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            coin.name = "DemoCoin";
-            coin.transform.position = position;
-            coin.transform.localScale = Vector3.one * 0.45f;
-            coin.GetComponent<Renderer>().sharedMaterial = CreateMaterial("CoinMaterial", new Color(1f, 0.72f, 0.12f));
-            var collider = coin.GetComponent<SphereCollider>();
-            collider.isTrigger = true;
-            coin.AddComponent<CoinCollectible>();
+            Transform house = Empty("House", parent, new Vector3(side * 8.7f, 0f, z));
+            Shape(PrimitiveType.Cube, house, new Vector3(0f, height * 0.5f, 0f), new Vector3(5f, height, 9.4f), wall);
+            Shape(PrimitiveType.Cube, house, new Vector3(0f, height + 0.15f, 0f), new Vector3(5.4f, 0.3f, 9.8f), roof);
+            for (float y = 2f; y < height - 1f; y += 2.2f)
+                for (int i = -1; i <= 1; i++)
+                    Shape(PrimitiveType.Cube, house, new Vector3(-side * 2.52f, y, i * 2.8f), new Vector3(0.08f, 1.2f, 1f), window);
         }
 
-        private static void CreateDemoObstacle(Vector3 position)
+        // Hanukkah menorah: eight candles and a raised shamash in the middle.
+        private static void Menorah(Transform parent, Vector3 position)
         {
-            GameObject obstacle = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            obstacle.name = "DemoObstacle";
-            obstacle.transform.position = position;
-            obstacle.transform.localScale = new Vector3(1.4f, 2f, 1f);
-            obstacle.GetComponent<Renderer>().sharedMaterial = CreateMaterial("ObstacleMaterial", new Color(0.75f, 0.18f, 0.16f));
-            obstacle.GetComponent<BoxCollider>().isTrigger = true;
-            obstacle.AddComponent<Obstacle>();
+            Transform menorah = Empty("Menorah", parent, position);
+            Shape(PrimitiveType.Cylinder, menorah, new Vector3(0f, 0.1f, 0f), new Vector3(0.7f, 0.1f, 0.7f), gold);
+            Shape(PrimitiveType.Cube, menorah, new Vector3(0f, 0.85f, 0f), new Vector3(0.12f, 1.5f, 0.12f), gold);
+            Shape(PrimitiveType.Cube, menorah, new Vector3(0f, 1.3f, 0f), new Vector3(1.9f, 0.1f, 0.12f), gold);
+            for (int i = -4; i <= 4; i++)
+            {
+                float y = i == 0 ? 1.8f : 1.5f;
+                Shape(PrimitiveType.Cube, menorah, new Vector3(i * 0.22f, y, 0f), new Vector3(0.09f, 0.35f, 0.09f), white);
+                Shape(PrimitiveType.Sphere, menorah, new Vector3(i * 0.22f, y + 0.28f, 0f), new Vector3(0.13f, 0.22f, 0.13f), flame);
+            }
         }
 
-        private static Material CreateMaterial(string name, Color color)
+        private static GameObject CreateLow() // oil jugs: jump
+        {
+            var root = new GameObject("Low_OilJugs");
+            for (int i = -1; i <= 1; i++)
+            {
+                Transform jug = Empty("Jug", root.transform, new Vector3(i * 0.68f, 0f, 0f));
+                Shape(PrimitiveType.Sphere, jug, new Vector3(0f, 0.35f, 0f), new Vector3(0.66f, 0.7f, 0.66f), clay);
+                Shape(PrimitiveType.Cylinder, jug, new Vector3(0f, 0.74f, 0f), new Vector3(0.24f, 0.12f, 0.24f), clay);
+                Shape(PrimitiveType.Cylinder, jug, new Vector3(0f, 0.87f, 0f), new Vector3(0.32f, 0.03f, 0.32f), gold);
+            }
+            return SavePrefab(root);
+        }
+
+        private static GameObject CreateHigh() // banner: slide
+        {
+            var root = new GameObject("High_Banner");
+            for (int side = -1; side <= 1; side += 2)
+                Shape(PrimitiveType.Cube, root.transform, new Vector3(side * 1.1f, 1.35f, 0f), new Vector3(0.12f, 2.7f, 0.12f), wood);
+            Shape(PrimitiveType.Cube, root.transform, new Vector3(0f, 1.95f, 0f), new Vector3(2.2f, 1.4f, 0.16f), blue);
+            Shape(PrimitiveType.Cube, root.transform, new Vector3(0f, 1.4f, 0f), new Vector3(2.2f, 0.14f, 0.18f), white);
+            Shape(PrimitiveType.Cube, root.transform, new Vector3(0f, 2.5f, 0f), new Vector3(2.2f, 0.14f, 0.18f), white);
+            return SavePrefab(root);
+        }
+
+        private static GameObject CreateFull() // giant dreidel: change lane
+        {
+            var root = new GameObject("Full_Dreidel");
+            Shape(PrimitiveType.Cube, root.transform, new Vector3(0f, 1.6f, 0f), new Vector3(1.5f, 1.4f, 1.1f), blue);
+            Shape(PrimitiveType.Cube, root.transform, new Vector3(0f, 1.6f, 0f), new Vector3(1.56f, 0.12f, 1.16f), gold);
+            // The point is built from shrinking steps.
+            for (int i = 0; i < 4; i++)
+            {
+                float size = 1.25f - i * 0.3f;
+                Shape(PrimitiveType.Cube, root.transform, new Vector3(0f, 0.8f - i * 0.2f, 0f), new Vector3(size, 0.21f, size * 0.75f), i % 2 == 0 ? white : blue);
+            }
+            Shape(PrimitiveType.Cylinder, root.transform, new Vector3(0f, 2.6f, 0f), new Vector3(0.24f, 0.32f, 0.24f), wood);
+            // Raised letter shin, so the front reads as a dreidel.
+            Shape(PrimitiveType.Cube, root.transform, new Vector3(0f, 1.36f, -0.58f), new Vector3(0.74f, 0.13f, 0.08f), gold);
+            for (int i = -1; i <= 1; i++)
+                Shape(PrimitiveType.Cube, root.transform, new Vector3(i * 0.305f, 1.65f, -0.58f), new Vector3(0.13f, 0.6f, 0.08f), gold);
+            return SavePrefab(root);
+        }
+
+        private static GameObject CreateCoin()
+        {
+            var root = new GameObject("Coin");
+            GameObject disc = Shape(PrimitiveType.Cylinder, root.transform, Vector3.zero, new Vector3(0.62f, 0.05f, 0.62f), gold);
+            disc.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            root.AddComponent<Spinner>();
+            return SavePrefab(root);
+        }
+
+        private static GameObject CreatePowerUp(string name, Color color)
+        {
+            var root = new GameObject("PowerUp_" + name);
+            Material material = Glow("PowerUp" + name, color, 1.5f);
+            Shape(PrimitiveType.Cube, root.transform, Vector3.zero, Vector3.one * 0.6f, material)
+                .transform.localRotation = Quaternion.Euler(45f, 35f, 0f);
+            Shape(PrimitiveType.Cube, root.transform, new Vector3(0f, -0.95f, 0f), new Vector3(1.3f, 0.03f, 1.3f), material);
+            root.AddComponent<Spinner>();
+            return SavePrefab(root);
+        }
+
+        private static void CreateCamera(Transform target)
+        {
+            var item = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener)) { tag = "MainCamera" };
+            item.transform.SetPositionAndRotation(new Vector3(0f, 4.3f, -6.2f), Quaternion.Euler(17f, 0f, 0f));
+            var camera = item.GetComponent<Camera>();
+            camera.fieldOfView = 68f;
+            camera.farClipPlane = 140f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = NightSky;
+            Set(item.AddComponent<FollowCamera>(), "target", target);
+        }
+
+        private static readonly Color NightSky = new Color(0.09f, 0.11f, 0.29f);
+
+        private static void CreateLighting()
+        {
+            var light = new GameObject("Moon", typeof(Light)).GetComponent<Light>();
+            light.type = LightType.Directional;
+            light.color = new Color(0.85f, 0.88f, 1f);
+            light.intensity = 1.1f;
+            light.shadows = LightShadows.Soft;
+            light.transform.rotation = Quaternion.Euler(50f, 25f, 0f);
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.42f, 0.42f, 0.62f);
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogStartDistance = 45f;
+            RenderSettings.fogEndDistance = 105f;
+            RenderSettings.fogColor = NightSky;
+        }
+
+        private static void CreateMaterials()
+        {
+            stone = Lit("Stone", new Color(0.46f, 0.44f, 0.55f));
+            line = Lit("Pavement", new Color(0.7f, 0.66f, 0.68f));
+            wallA = Lit("WallSand", new Color(0.8f, 0.62f, 0.45f));
+            wallB = Lit("WallRose", new Color(0.7f, 0.45f, 0.45f));
+            roof = Lit("Roof", new Color(0.35f, 0.2f, 0.28f));
+            blue = Lit("FestiveBlue", new Color(0.12f, 0.35f, 0.9f));
+            white = Lit("White", new Color(0.95f, 0.95f, 1f));
+            clay = Lit("Clay", new Color(0.85f, 0.4f, 0.2f));
+            wood = Lit("Wood", new Color(0.5f, 0.32f, 0.18f));
+            skin = Lit("Skin", new Color(0.93f, 0.7f, 0.52f));
+            shirt = Lit("Shirt", new Color(0.95f, 0.35f, 0.25f));
+            pants = Lit("Pants", new Color(0.16f, 0.2f, 0.42f));
+            gold = Glow("Gold", new Color(1f, 0.72f, 0.15f), 0.45f);
+            window = Glow("Window", new Color(1f, 0.8f, 0.4f), 1.1f);
+            flame = Glow("Flame", new Color(1f, 0.6f, 0.15f), 2f);
+            bubble = Lit("ShieldBubble", new Color(0.4f, 0.8f, 1f, 0.25f));
+            bubble.SetFloat("_Surface", 1f);
+            bubble.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            bubble.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            bubble.SetFloat("_ZWrite", 0f);
+            bubble.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            bubble.SetOverrideTag("RenderType", "Transparent");
+            bubble.renderQueue = (int)RenderQueue.Transparent;
+        }
+
+        private static Material Lit(string name, Color color)
         {
             string path = PrefabFolder + "/" + name + ".mat";
-            Material existing = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (existing != null) return existing;
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) shader = Shader.Find("Standard");
-            var material = new Material(shader) { name = name, color = color };
-            AssetDatabase.CreateAsset(material, path);
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.SetColor("_BaseColor", color);
+            material.SetFloat("_Smoothness", 0.2f);
+            material.enableInstancing = true;
+            EditorUtility.SetDirty(material);
             return material;
         }
 
-        private static void EnsureFolders()
+        private static Material Glow(string name, Color color, float strength)
         {
-            EnsureFolder("Assets/_Project/Prefabs", "Generated");
-            EnsureFolder("Assets/_Project", "Scenes");
+            Material material = Lit(name, color);
+            material.EnableKeyword("_EMISSION");
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            material.SetColor("_EmissionColor", color * strength);
+            return material;
         }
 
-        private static void EnsureFolder(string parent, string child)
+        private static Transform Empty(string name, Transform parent, Vector3 position)
         {
-            string path = parent + "/" + child;
-            if (!AssetDatabase.IsValidFolder(path))
-                AssetDatabase.CreateFolder(parent, child);
+            Transform item = new GameObject(name).transform;
+            item.SetParent(parent, false);
+            item.localPosition = position;
+            return item;
         }
 
-        private static void AddSceneToBuildSettings(string scenePath)
+        // Collisions are calculated in CourseCollision, so no shape needs a physics collider.
+        private static GameObject Shape(PrimitiveType type, Transform parent, Vector3 position, Vector3 scale, Material material)
         {
-            var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-            if (!scenes.Exists(s => s.path == scenePath))
-                scenes.Add(new EditorBuildSettingsScene(scenePath, true));
-            EditorBuildSettings.scenes = scenes.ToArray();
+            GameObject item = GameObject.CreatePrimitive(type);
+            Object.DestroyImmediate(item.GetComponent<Collider>());
+            item.transform.SetParent(parent, false);
+            item.transform.localPosition = position;
+            item.transform.localScale = scale;
+            item.GetComponent<Renderer>().sharedMaterial = material;
+            return item;
+        }
+
+        private static GameObject SavePrefab(GameObject item)
+        {
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(item, PrefabFolder + "/" + item.name + ".prefab");
+            Object.DestroyImmediate(item);
+            return prefab;
+        }
+
+        private static void Set(Object owner, string field, Object value)
+        {
+            var serialized = new SerializedObject(owner);
+            serialized.FindProperty(field).objectReferenceValue = value;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetArray(Object owner, string field, params Object[] values)
+        {
+            var serialized = new SerializedObject(owner);
+            SerializedProperty array = serialized.FindProperty(field);
+            array.arraySize = values.Length;
+            for (int i = 0; i < values.Length; i++) array.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
     }
 }
-#endif

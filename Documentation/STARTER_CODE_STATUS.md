@@ -1,34 +1,26 @@
-# Starter Code Status
+# Status
 
-## Added to the repository
-- Game state enum and central GameManager.
-- CharacterController-based three-lane runner with keyboard and touch swipe input.
-- Third-person follow camera.
-- Basic modular track segment spawner.
-- Distance/coin score service.
-- Coin trigger and obstacle trigger.
-- Local JSON save data using PlayerPrefs.
-- ScriptableObject definitions for worlds and characters.
-- Power-up definitions and timed power-up state controller.
-- Basic audio service.
-- Scene, prefab and test setup notes.
+## Working
+- Full loop: menu, run, pause, results, restart. Hebrew interface.
+- Three lanes, jump, slide, fast fall. Swipe and keyboard (new Input System).
+- Obstacles from 20 hand-written patterns, spaced by reaction time (`CourseGenerator`).
+- Pooled street, obstacles, coins and power-ups.
+- Shield, magnet, speed boost and score multiplier.
+- Coins and best score saved to a JSON file with a backup copy.
+- EditMode tests, including an automatic player that must survive 4-minute runs.
 
-## Not yet implemented or verified
-- Unity-generated project metadata, scenes, prefabs and build profiles.
-- Actual character models, animations, environments, VFX, music and SFX.
-- Full UI, Hebrew RTL layout, menus and HUD.
-- Obstacle pattern generator with solvability validation.
-- Object pooling (the current track spawner is a simple prototype and destroys old segments).
-- Full power-up effects (magnet collection, shield collision handling, speed integration and score multiplier integration).
-- Missions, economy, character unlocks and shop.
-- Firebase SDK integration, authentication, cloud save and leaderboards.
-- Ads and in-app purchases.
-- Automated EditMode/PlayMode tests and physical-device profiling.
+## Temporary
+- Everything visual is simple shapes made by `HolidayRunPrototypeBuilder`.
+- Sound effects are generated tones. There is no music.
+- `GameUI` is built from code.
 
-This is an initial engineering scaffold, not a release-ready game. Validate and extend it in the selected Unity LTS Editor.
+## Data types that nothing uses yet
+Characters, missions, worlds, world unlocking, power-up definitions, ads / purchases / leaderboard interfaces.
 
+## Not started
+- Android and iOS builds, testing on a real phone.
+- Real models and animation, moving obstacles, missions, shop, more holidays.
+- Firebase SDK. `.firebaserc` names the project; nothing is deployed or connected.
 
-## Editor automation added
-- Unity Editor menu command: HOLIDAY RUN → Build Playable Prototype Scene.
-- Generates a greybox scene and track prefab inside the Unity Editor after the repository assets are imported.
-- The generated scene must still be tested in the selected Unity Editor version and on a physical device.
+## Automatic check of a build
+`Builds/Windows/HolidayRun.exe -demo FOLDER` (development builds) plays by itself and saves screenshots to FOLDER.

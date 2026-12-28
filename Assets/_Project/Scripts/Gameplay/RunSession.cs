@@ -1,57 +1,34 @@
-using System;
 using UnityEngine;
 
 namespace HolidayRun
 {
-    public sealed class RunSession : MonoBehaviour
+    /// <summary>Distance, coins and score of the current run.</summary>
+    public sealed class RunSession
     {
-        public event Action<int> CoinCountChanged;
-        public event Action<int> ScoreChanged;
+        public const int PointsPerCoin = 10;
 
-        [SerializeField] private Transform player;
-        [SerializeField] private float pointsPerMeter = 1f;
+        private float score;
 
         public int Coins { get; private set; }
-        public int Score { get; private set; }
         public float Distance { get; private set; }
-        private float startZ;
-        private int lastPublishedScore = -1;
+        public int Score => Mathf.FloorToInt(score);
 
-        private void Start()
+        public void AddDistance(float meters, int multiplier)
         {
-            if (player != null) startZ = player.position.z;
+            Distance += meters;
+            score += meters * multiplier;
         }
 
-        private void Update()
+        public void AddCoins(int amount, int multiplier)
         {
-            if (player == null || (GameManager.Instance != null &&
-                GameManager.Instance.State != GameState.Playing)) return;
-
-            Distance = Mathf.Max(0f, player.position.z - startZ);
-            int nextScore = Mathf.FloorToInt(Distance * pointsPerMeter) + Coins * 10;
-            if (nextScore == lastPublishedScore) return;
-            Score = nextScore;
-            lastPublishedScore = nextScore;
-            ScoreChanged?.Invoke(Score);
-        }
-
-        public void AddCoins(int amount)
-        {
-            if (amount <= 0) return;
             Coins += amount;
-            CoinCountChanged?.Invoke(Coins);
-            lastPublishedScore = -1;
+            score += amount * PointsPerCoin * multiplier;
         }
 
-        public void ResetSession()
+        public void Reset()
         {
             Coins = 0;
-            Score = 0;
-            Distance = 0f;
-            if (player != null) startZ = player.position.z;
-            lastPublishedScore = -1;
-            CoinCountChanged?.Invoke(Coins);
-            ScoreChanged?.Invoke(Score);
+            Distance = score = 0f;
         }
     }
 }

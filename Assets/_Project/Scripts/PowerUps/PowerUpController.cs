@@ -1,73 +1,37 @@
-using System;
-using System.Collections;
 using UnityEngine;
 
 namespace HolidayRun
 {
-    public sealed class PowerUpController : MonoBehaviour
+    /// <summary>Independent timer per power-up, so several can run at the same time.</summary>
+    public sealed class PowerUpController
     {
-        public event Action<PowerUpType, float> PowerUpStarted;
-        public event Action<PowerUpType> PowerUpEnded;
+        public const int TypeCount = 4;
+        private static readonly float[] Durations = { 15f, 8f, 4f, 10f }; // PowerUpType order
 
-        public bool HasShield { get; private set; }
-        public bool HasCoinMagnet { get; private set; }
+        private readonly float[] remaining = new float[TypeCount];
+
+        public float SpeedMultiplier => IsActive(PowerUpType.SpeedBoost) ? 1.5f : 1f;
+        public int ScoreMultiplier => IsActive(PowerUpType.ScoreMultiplier) ? 2 : 1;
+
+        public bool IsActive(PowerUpType type) => remaining[(int)type] > 0f;
+        public float Fraction(PowerUpType type) => remaining[(int)type] / Durations[(int)type];
+        public void Activate(PowerUpType type) => remaining[(int)type] = Durations[(int)type];
 
         public bool ConsumeShield()
         {
-            if (!HasShield) return false;
-            HasShield = false;
-            PowerUpEnded?.Invoke(PowerUpType.Shield);
+            if (!IsActive(PowerUpType.Shield)) return false;
+            remaining[(int)PowerUpType.Shield] = 0f;
             return true;
         }
-        public float SpeedMultiplier { get; private set; } = 1f;
-        public float ScoreMultiplier { get; private set; } = 1f;
 
-        private Coroutine activeRoutine;
-
-        public void Activate(PowerUpDefinition definition)
+        public void Tick(float dt)
         {
-            if (definition == null) return;
-            if (activeRoutine != null) StopCoroutine(activeRoutine);
-            activeRoutine = StartCoroutine(RunPowerUp(definition.type, definition.durationSeconds));
+            for (int i = 0; i < TypeCount; i++) remaining[i] = Mathf.Max(0f, remaining[i] - dt);
         }
 
-        private IEnumerator RunPowerUp(PowerUpType type, float duration)
+        public void Reset()
         {
-            Apply(type, true);
-            PowerUpStarted?.Invoke(type, duration);
-            yield return new WaitForSeconds(duration);
-            Apply(type, false);
-            PowerUpEnded?.Invoke(type);
-            activeRoutine = null;
-        }
-
-        private void Apply(PowerUpType type, bool enabledState)
-        {
-            switch (type)
-            {
-                case PowerUpType.Shield:
-                    HasShield = enabledState;
-                    break;
-                case PowerUpType.CoinMagnet:
-                    HasCoinMagnet = enabledState;
-                    break;
-                case PowerUpType.SpeedBoost:
-                    SpeedMultiplier = enabledState ? 1.5f : 1f;
-                    break;
-                case PowerUpType.ScoreMultiplier:
-                    ScoreMultiplier = enabledState ? 2f : 1f;
-                    break;
-            }
-        }
-
-        private void OnDisable()
-        {
-            if (activeRoutine != null) StopCoroutine(activeRoutine);
-            activeRoutine = null;
-            HasShield = false;
-            HasCoinMagnet = false;
-            SpeedMultiplier = 1f;
-            ScoreMultiplier = 1f;
+            for (int i = 0; i < TypeCount; i++) remaining[i] = 0f;
         }
     }
 }

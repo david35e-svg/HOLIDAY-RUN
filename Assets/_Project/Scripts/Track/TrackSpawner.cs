@@ -3,54 +3,40 @@ using UnityEngine;
 
 namespace HolidayRun
 {
+    /// <summary>Keeps the street going by moving passed segments back to the front.</summary>
     public sealed class TrackSpawner : MonoBehaviour
     {
-        [SerializeField] private Transform player;
         [SerializeField] private TrackSegment[] segmentPrefabs;
-        [SerializeField, Min(1)] private int segmentsAhead = 5;
-        [SerializeField, Min(1)] private int segmentsBehind = 1;
+        [SerializeField, Min(3)] private int segmentCount = 6;
 
-        private readonly Queue<TrackSegment> activeSegments = new Queue<TrackSegment>();
-        private float nextSpawnZ;
-        private float segmentLength = 30f;
+        private readonly Queue<TrackSegment> segments = new Queue<TrackSegment>();
+        private float nextZ;
 
-        private void Start()
+        private void Awake()
         {
-            if (segmentPrefabs == null || segmentPrefabs.Length == 0)
-            {
-                Debug.LogWarning("TrackSpawner: assign at least one segment prefab.", this);
-                enabled = false;
-                return;
-            }
-
-            segmentLength = segmentPrefabs[0].Length;
-            for (int i = 0; i < segmentsAhead + segmentsBehind; i++) SpawnSegment();
+            for (int i = 0; i < segmentCount; i++)
+                segments.Enqueue(Instantiate(segmentPrefabs[i % segmentPrefabs.Length], transform));
+            ResetTrack();
         }
 
-        private void Update()
+        public void ResetTrack()
         {
-            if (player == null || segmentPrefabs == null || segmentPrefabs.Length == 0) return;
-
-            while (nextSpawnZ < player.position.z + segmentsAhead * segmentLength)
-                SpawnSegment();
-
-            while (activeSegments.Count > segmentsAhead + segmentsBehind)
-            {
-                TrackSegment oldest = activeSegments.Peek();
-                if (oldest.transform.position.z + oldest.Length >= player.position.z - segmentLength)
-                    break;
-
-                activeSegments.Dequeue();
-                Destroy(oldest.gameObject);
-            }
+            nextZ = -segments.Peek().Length;
+            for (int i = 0; i < segments.Count; i++) MoveOldestToFront();
         }
 
-        private void SpawnSegment()
+        public void Advance(float runnerZ)
         {
-            TrackSegment prefab = segmentPrefabs[Random.Range(0, segmentPrefabs.Length)];
-            TrackSegment segment = Instantiate(prefab, new Vector3(0f, 0f, nextSpawnZ), Quaternion.identity, transform);
-            activeSegments.Enqueue(segment);
-            nextSpawnZ += segment.Length;
+            while (segments.Peek().transform.position.z + segments.Peek().Length < runnerZ - 10f)
+                MoveOldestToFront();
+        }
+
+        private void MoveOldestToFront()
+        {
+            TrackSegment segment = segments.Dequeue();
+            segment.SetPosition(new Vector3(0f, 0f, nextZ));
+            nextZ += segment.Length;
+            segments.Enqueue(segment);
         }
     }
 }

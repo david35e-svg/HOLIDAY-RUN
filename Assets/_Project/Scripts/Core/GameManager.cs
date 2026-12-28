@@ -1,73 +1,62 @@
+using System;
 using UnityEngine;
-using UnityEngine.Events;
 
 namespace HolidayRun
 {
+    /// <summary>Owns the game state. Every transition goes through here.</summary>
     public sealed class GameManager : MonoBehaviour
     {
-        [SerializeField] private GameState initialState = GameState.MainMenu;
-        [SerializeField] private UnityEvent onRunStarted;
-        [SerializeField] private UnityEvent onRunEnded;
+        public event Action RunStarted;
+        public event Action RunEnded;
+        public event Action<GameState> StateChanged;
 
-        public GameState State { get; private set; }
-        public static GameManager Instance { get; private set; }
-
-        private void Awake()
-        {
-            if (Instance != null && Instance != this)
-            {
-                Destroy(gameObject);
-                return;
-            }
-
-            Instance = this;
-            State = initialState;
-            Time.timeScale = 1f;
-        }
+        public GameState State { get; private set; } = GameState.MainMenu;
 
         public void StartRun()
         {
+            if (State == GameState.Playing) return;
+            RunStarted?.Invoke();
             SetState(GameState.Playing);
-            onRunStarted?.Invoke();
         }
 
         public void PauseRun()
         {
-            if (State != GameState.Playing) return;
-            SetState(GameState.Paused);
-            Time.timeScale = 0f;
+            if (State == GameState.Playing) SetState(GameState.Paused);
         }
 
         public void ResumeRun()
         {
-            if (State != GameState.Paused) return;
-            Time.timeScale = 1f;
-            SetState(GameState.Playing);
+            if (State == GameState.Paused) SetState(GameState.Playing);
         }
 
         public void EndRun()
         {
             if (State != GameState.Playing) return;
-            Time.timeScale = 1f;
+            RunEnded?.Invoke();
             SetState(GameState.Results);
-            onRunEnded?.Invoke();
         }
 
         public void ReturnToMenu()
         {
-            Time.timeScale = 1f;
+            if (State == GameState.MainMenu) return;
+            // Leaving a paused run still counts what was collected.
+            if (State == GameState.Paused) RunEnded?.Invoke();
             SetState(GameState.MainMenu);
         }
 
-        private void SetState(GameState nextState)
+        private void SetState(GameState next)
         {
-            State = nextState;
+            State = next;
+            Time.timeScale = next == GameState.Paused ? 0f : 1f;
+            StateChanged?.Invoke(next);
         }
 
-        private void OnDestroy()
+        // Incoming call, app switch or screen lock: never let the run continue unseen.
+        private void OnApplicationPause(bool paused)
         {
-            if (Instance == this) Instance = null;
-            Time.timeScale = 1f;
+            if (paused) PauseRun();
         }
+
+        private void OnDestroy() => Time.timeScale = 1f;
     }
 }

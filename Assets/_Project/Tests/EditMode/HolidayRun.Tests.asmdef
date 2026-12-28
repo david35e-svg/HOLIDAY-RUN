@@ -1,0 +1,1 @@
+{ "name": "HolidayRun.Tests", "rootNamespace": "HolidayRun.Tests", "references": ["HolidayRun", "UnityEngine.TestRunner", "UnityEditor.TestRunner"], "includePlatforms": ["Editor"], "overrideReferences": true, "precompiledReferences": ["nunit.framework.dll"], "autoReferenced": false, "defineConstraints": ["UNITY_INCLUDE_TESTS"] }

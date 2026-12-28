@@ -1,0 +1,1 @@
+{ "name": "HolidayRun.Editor", "rootNamespace": "HolidayRun.EditorTools", "references": ["HolidayRun"], "includePlatforms": ["Editor"] }
