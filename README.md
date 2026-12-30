@@ -36,6 +36,10 @@ See Documentation/README.md for the technical plan.
 
 Controls: swipe, or arrow keys / WASD. Escape pauses, Enter starts.
 
+Test builds, from the **HOLIDAY RUN** menu in Unity:
+- Android: `Builds/Android/HolidayRun.apk`.
+- Browser, also for iPhone: `Builds/Web`, published with `firebase deploy --only hosting`.
+
 See [current status](Documentation/STARTER_CODE_STATUS.md) and [Unity setup](Documentation/UNITY_SETUP.md).
 
 ## Additional foundations

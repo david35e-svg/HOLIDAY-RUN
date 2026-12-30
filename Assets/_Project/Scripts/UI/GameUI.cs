@@ -32,7 +32,8 @@ namespace HolidayRun
 
         private void Awake()
         {
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            // Unity's built-in font borrows Hebrew letters from the system, and browsers have none to lend.
+            font = Resources.Load<Font>("Heebo");
             var canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = gameObject.AddComponent<CanvasScaler>();

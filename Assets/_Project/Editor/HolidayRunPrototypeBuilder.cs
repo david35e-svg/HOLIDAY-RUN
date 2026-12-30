@@ -79,6 +79,43 @@ namespace HolidayRun.EditorTools
                 throw new BuildFailedException("Windows build failed: " + report.summary.result);
         }
 
+        [MenuItem("HOLIDAY RUN/Build Android Test Version")]
+        public static void BuildAndroid()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
+                throw new BuildFailedException("Android Build Support is not installed. Add it in Unity Hub > Installs > Add modules.");
+
+            ConfigurePlayer();
+            EditorUserBuildSettings.buildAppBundle = false;
+            BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = "Builds/Android/HolidayRun.apk",
+                target = BuildTarget.Android,
+                targetGroup = BuildTargetGroup.Android,
+                options = BuildOptions.None
+            });
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new BuildFailedException("Android build failed: " + report.summary.result);
+        }
+
+        /// <summary>Browser version. Also the way to play on an iPhone without a Mac.</summary>
+        [MenuItem("HOLIDAY RUN/Build Web Test Version")]
+        public static void BuildWeb()
+        {
+            ConfigurePlayer();
+            BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = "Builds/Web",
+                target = BuildTarget.WebGL,
+                targetGroup = BuildTargetGroup.WebGL,
+                options = BuildOptions.None
+            });
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new BuildFailedException("Web build failed: " + report.summary.result);
+        }
+
         private static void ConfigurePlayer()
         {
             PlayerSettings.companyName = "Holiday Run";
@@ -91,6 +128,13 @@ namespace HolidayRun.EditorTools
             PlayerSettings.defaultScreenWidth = 540;
             PlayerSettings.defaultScreenHeight = 960;
             PlayerSettings.resizableWindow = true;
+            // Many current phones only run 64-bit apps, which Unity builds through IL2CPP.
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.WebGL.template = "PROJECT:HolidayRun";
+            // The fallback lets any web host serve the compressed files without special headers.
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+            PlayerSettings.WebGL.decompressionFallback = true;
         }
 
         private static PlayerRunnerController CreatePlayer()

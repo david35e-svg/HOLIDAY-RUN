@@ -58,3 +58,6 @@ google-services.json
 .firebase/
 *.local
 *.secret
+
+# Left behind in the project root by browser builds
+/Data/

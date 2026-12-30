@@ -78,6 +78,14 @@ namespace HolidayRun.Tests
             Assert.AreEqual(expected, HebrewText.Visual(source));
 
         [Test]
+        public void InterfaceFontIsShippedWithTheGame()
+        {
+            var font = UnityEngine.Resources.Load<UnityEngine.Font>("Heebo");
+            Assert.IsNotNull(font);
+            for (char letter = 'א'; letter <= 'ת'; letter++) Assert.IsTrue(font.HasCharacter(letter), letter.ToString());
+        }
+
+        [Test]
         public void DamagedSaveFallsBackToBackup()
         {
             string folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
